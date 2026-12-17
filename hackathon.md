@@ -1,0 +1,44 @@
+# Hackathon log
+
+- **Project:** Nightshift
+- **Event:** Build Break
+- **What it does:** An overnight AI crew that turns a voice note about a startup idea into competitor research, a tested landing page with a live waitlist, and a morning briefing.
+- **Live app:** not deployed
+- **Repo:** none
+- **Frontend:** not deployed
+- **Convex deployment:** not deployed
+- **Components:** none
+- **Partner stack:** convex, workos, firecrawl, daytona, mastra, assemblyai, sentry, anchorbrowser
+- **Convex features:** schema, indexes, queries, mutations, actions, HTTP actions, scheduled functions, file storage, realtime queries
+- **Auth:** WorkOS
+- **AI models:** gemini-4-hydrogen, gemini-3.8-flash (Gemini API, default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
+- **Started:** 2026-12-16T20:50:52Z
+- **Last updated:** 2026-12-16T23:06:00Z
+
+## Partner evidence
+
+- **Convex:** realtime war room, shift pipeline as chained scheduled actions, generated sites and waitlist served from HTTP actions, audio and pages in file storage (`convex/schema.ts`, `convex/shifts.ts`, `convex/pipeline.ts`, `convex/http.ts`)
+- **WorkOS:** AuthKit sign-in, with Convex validating WorkOS JWTs (`convex/auth.config.ts`, `src/main.tsx`)
+- **Firecrawl:** Scout searches the web for competitors and reads their pages as markdown (`convex/crew.ts`)
+- **Daytona:** Builder checks every generated page in a throwaway sandbox (`convex/crew.ts`)
+- **Mastra:** Scout, Builder and Herald are Mastra agents on a pluggable model (`convex/crew.ts`)
+- **AssemblyAI:** transcribes the founder's voice pitch (`convex/crew.ts`, `src/components/Dashboard.tsx`)
+- **Sentry:** browser error capture and React error handlers, sent through a Convex HTTP tunnel so ad blockers don't drop events (`src/instrument.ts`, `src/main.tsx`, `convex/http.ts`)
+- **Anchor Browser:** Tester opens a cloud browser, joins the waitlist and takes a screenshot; wired in, but the free plan currently answers "Insufficient credits balance" until credits are added (`convex/crew.ts`, `convex/pipeline.ts`)
+
+## Log
+
+### 2026-12-16 - working tree
+Scaffolded a Convex + React + WorkOS AuthKit app and set up partner accounts. No Git history yet, so dates come from file modification times.
+
+### 2026-12-16 - working tree
+Built the night shift pipeline: voice or typed pitch, then Scout (Firecrawl search and a Mastra brief), Builder (Mastra writes a single-file landing page, Daytona checks it in a sandbox), Tester (Anchor Browser joins the waitlist) and Herald (morning briefing). Each step is its own Node action chained with `ctx.scheduler` and logs rows that the war room streams live (`convex/pipeline.ts`, `convex/crew.ts`, `convex/shifts.ts`).
+
+### 2026-12-16 - working tree
+Added bring-your-own keys: Gemini, Anthropic, OpenAI or OpenRouter for the crew, plus AssemblyAI, Firecrawl, Daytona and Anchor Browser keys. Keys are validated with one read-only call, encrypted with AES-GCM before storage, and only the last 4 characters reach the browser. Free shared keys are capped at 3 shifts a day per user (`convex/keys.ts`, `convex/lib/crypto.ts`, `src/components/Settings.tsx`).
+
+### 2026-12-16 - working tree
+Generated sites are served from `/s/<shift>` on the Convex HTTP domain with a waitlist endpoint at `/w/<shift>`. First full shift ran end to end on the dev deployment: 5 competitor pages read, page passed 8/8 sandbox checks, morning briefing written. Added the war room, landing page, and Sentry in the browser (`convex/http.ts`, `src/components/WarRoom.tsx`, `src/instrument.ts`).
+
+### 2026-12-16 - working tree
+Verified the remaining paths. A voice note now goes through AssemblyAI into a full shift. Bring-your-own keys are checked: a junk Gemini key is rejected, a real one runs the crew labeled "your key", and only the last 4 characters come back. The daily cap now applies whenever any shared partner key is used. Sentry events were blocked by the browser, so they now go through a `/sentry-tunnel` HTTP action, and the first error arrived in Sentry (`convex/http.ts`, `convex/shifts.ts`, `convex/keys.ts`, `src/instrument.ts`).
