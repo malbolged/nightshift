@@ -4,7 +4,7 @@
 - **Event:** Build Break
 - **What it does:** An overnight AI crew that turns a voice note about a startup idea into competitor research, a tested landing page with a live waitlist, and a morning briefing.
 - **Live app:** not deployed
-- **Repo:** none
+- **Repo:** https://github.com/malbolged/nightshift
 - **Frontend:** not deployed
 - **Convex deployment:** not deployed
 - **Components:** none
@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** gemini-4-hydrogen, gemini-3.8-flash (Gemini API, default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
 - **Started:** 2026-12-16T20:50:52Z
-- **Last updated:** 2026-12-16T23:06:00Z
+- **Last updated:** 2026-12-17T00:08:47Z
 
 ## Partner evidence
 
@@ -42,3 +42,6 @@ Generated sites are served from `/s/<shift>` on the Convex HTTP domain with a wa
 
 ### 2026-12-16 - working tree
 Verified the remaining paths. A voice note now goes through AssemblyAI into a full shift. Bring-your-own keys are checked: a junk Gemini key is rejected, a real one runs the crew labeled "your key", and only the last 4 characters come back. The daily cap now applies whenever any shared partner key is used. Sentry events were blocked by the browser, so they now go through a `/sentry-tunnel` HTTP action, and the first error arrived in Sentry (`convex/http.ts`, `convex/shifts.ts`, `convex/keys.ts`, `src/instrument.ts`).
+
+### 2026-12-17 - 8e91d40
+First commit, published as the public repo `malbolged/nightshift`. It holds the v1 described above: the five-step crew, bring-your-own keys, the generated site and waitlist routes, the war room and the Sentry tunnel. Not deployed to production yet.
