@@ -28,7 +28,7 @@ Around the crew:
 
 ## Bring your own keys
 
-The free crew uses shared keys on the Gemini API free tier, capped at 3 shifts per user per day. Under **Keys**, each user can add their own LLM key (Gemini, Anthropic, OpenAI or OpenRouter) and their own partner keys.
+The free crew uses shared keys on the Gemini API free tier, capped at 3 shifts per user per day. Each Gemini model has its own daily quota, so the crew moves down a list of Gemini models, then to OpenRouter's free models. Under **Keys**, each user can add their own LLM key (Gemini, Anthropic, OpenAI or OpenRouter) and their own partner keys.
 
 - Keys are checked with one read-only call.
 - Keys are encrypted with AES-GCM using `KEY_ENCRYPTION_SECRET`.
@@ -48,6 +48,7 @@ Convex environment variables (`npx convex env set NAME value`):
 |---|---|
 | `KEY_ENCRYPTION_SECRET` | 32 random bytes, base64. Encrypts user keys. |
 | `GEMINI_API_KEY` | Free crew LLM |
+| `OPENROUTER_API_KEY` | Free crew fallback once Gemini quota is gone (optional) |
 | `ASSEMBLYAI_API_KEY`, `FIRECRAWL_API_KEY`, `DAYTONA_API_KEY`, `ANCHORBROWSER_API_KEY` | Free crew partner keys (optional, each step is skipped without one) |
 | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` | Set by Convex when it provisions AuthKit |
 

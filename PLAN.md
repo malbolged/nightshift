@@ -29,7 +29,7 @@ Any partner whose key is missing is skipped. The war room shows that step as "of
 
 ## Models and keys
 
-- **Default LLM:** the Gemini API free tier, using `gemini-4-hydrogen` with `gemini-3.8-flash` as a fallback (`GEMINI_API_KEY`). Each user gets a daily quota through the Convex rate limiter. The AssemblyAI LLM Gateway is not covered by AssemblyAI's free credits, so it is not used on the free plan.
+- **Default LLM:** the Gemini API free tier, using `gemini-4-hydrogen`, then other Gemini models, then OpenRouter free models (`GEMINI_API_KEY`, `OPENROUTER_API_KEY`). Each user gets a daily quota through the Convex rate limiter. The AssemblyAI LLM Gateway is not covered by AssemblyAI's free credits, so it is not used on the free plan.
 - **Bring your own keys:** a Settings page lets each user add their own keys.
   - LLM providers: Gemini, Anthropic, OpenAI, OpenRouter, or the AssemblyAI LLM Gateway.
   - Partner keys: Firecrawl, Anchor Browser, Daytona, and so on.

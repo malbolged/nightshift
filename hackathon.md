@@ -11,9 +11,9 @@
 - **Partner stack:** convex, workos, firecrawl, daytona, mastra, assemblyai, sentry, anchorbrowser
 - **Convex features:** schema, indexes, queries, mutations, actions, HTTP actions, scheduled functions, file storage, realtime queries
 - **Auth:** WorkOS
-- **AI models:** gemini-4-hydrogen with gemini-3.6-flash, gemini-3.5-flash, gemini-3.8-flash and gemini-3.5-flash-lite as fallbacks (Gemini API free tier, default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
+- **AI models:** gemini-4-hydrogen with gemini-3.6-flash, gemini-3.5-flash, gemini-3.8-flash and gemini-3.5-flash-lite as fallbacks, then OpenRouter free models (openrouter/free, nemotron-3-ultra) (default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
 - **Started:** 2026-12-16T20:50:52Z
-- **Last updated:** 2026-12-17T05:07:31Z
+- **Last updated:** 2026-12-17T05:13:07Z
 
 ## Partner evidence
 
@@ -51,3 +51,6 @@ Deployed to production. Vercel runs `npx convex deploy` before the Vite build, s
 
 ### 2026-12-17 - working tree
 The Gemini free tier allows 20 requests a day per model, and a busy shift on production used them up. The crew now skips a model that is out of daily quota and moves to the next one, gives busy models two short retries, and caps each call so a step finishes inside the 10-minute action limit. A watchdog marks a step failed if its action dies anyway. A Gemini text-to-speech voice memo (PlotTwist) then ran end to end on production: AssemblyAI transcribed it, the crew fell back to gemini-3.6-flash, and the page passed 8/8 sandbox checks (`convex/crew.ts`, `convex/pipeline.ts`, `convex/shifts.ts`).
+
+### 2026-12-17 - working tree
+Added a second fallback for the free crew. When every Gemini model is out of daily quota, Mastra calls OpenRouter's free models: `openrouter/free` first, then Nemotron Ultra and GLM. The war room label shows which provider ran. Users with their own key are unaffected (`convex/crew.ts`, `convex/pipeline.ts`).

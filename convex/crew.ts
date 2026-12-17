@@ -15,8 +15,12 @@ import { decryptSecret } from './lib/crypto';
 export type LlmProvider = 'gemini' | 'anthropic' | 'openai' | 'openrouter';
 type Partner = 'assemblyai' | 'firecrawl' | 'daytona' | 'anchorbrowser';
 
+type LlmChoice = { provider: LlmProvider; key: string; models: string[]; own: boolean };
+
 export type CrewKeys = {
-  llm: { provider: LlmProvider; key: string; models: string[]; own: boolean };
+  llm: LlmChoice;
+  // Tried in order after `llm` runs out. Only the free crew has these.
+  fallbacks: LlmChoice[];
   partners: Partial<Record<Partner, { key: string; own: boolean }>>;
 };
 
@@ -28,6 +32,10 @@ const DEFAULT_MODELS: Record<LlmProvider, string[]> = {
   openai: ['gpt-5.5'],
   openrouter: ['openrouter/auto'],
 };
+
+// OpenRouter's free models, used by the free crew once Gemini's daily quota is
+// gone. `openrouter/free` picks whichever free model is up.
+const FREE_FALLBACK_MODELS = ['openrouter/free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'z-ai/glm-5.3:free'];
 
 const APP_ENV: Record<Partner, string> = {
   assemblyai: 'ASSEMBLYAI_API_KEY',
@@ -55,7 +63,8 @@ export async function resolveKeys(enc: EncryptedKeys): Promise<CrewKeys> {
   const llmOrder: LlmProvider[] = ['gemini', 'anthropic', 'openai', 'openrouter'];
   const preferred = enc.llmProvider && own.has(enc.llmProvider) ? enc.llmProvider : llmOrder.find((p) => own.has(p));
 
-  let llm: CrewKeys['llm'];
+  let llm: LlmChoice;
+  const fallbacks: LlmChoice[] = [];
   if (preferred) {
     const k = own.get(preferred)!;
     llm = { provider: preferred, key: k.key, models: k.model ? [k.model] : DEFAULT_MODELS[preferred], own: true };
@@ -63,6 +72,8 @@ export async function resolveKeys(enc: EncryptedKeys): Promise<CrewKeys> {
     const appKey = process.env.GEMINI_API_KEY;
     if (!appKey) throw new Error('No LLM key: add one in Settings.');
     llm = { provider: 'gemini', key: appKey, models: DEFAULT_MODELS.gemini, own: false };
+    const orKey = process.env.OPENROUTER_API_KEY;
+    if (orKey) fallbacks.push({ provider: 'openrouter', key: orKey, models: FREE_FALLBACK_MODELS, own: false });
   }
 
   const partners: CrewKeys['partners'] = {};
@@ -71,7 +82,7 @@ export async function resolveKeys(enc: EncryptedKeys): Promise<CrewKeys> {
     if (mine) partners[p] = { key: mine.key, own: true };
     else if (process.env[APP_ENV[p]]) partners[p] = { key: process.env[APP_ENV[p]]!, own: false };
   }
-  return { llm, partners };
+  return { llm, fallbacks, partners };
 }
 
 function modelFor(provider: LlmProvider, key: string, id: string) {
@@ -121,11 +132,12 @@ export async function ask(
   keys: CrewKeys,
   who: keyof typeof CREW,
   prompt: string,
-): Promise<{ text: string; model: string }> {
+): Promise<{ text: string; model: string; provider: LlmProvider }> {
   const deadline = Date.now() + ASK_BUDGET_MS;
   let lastError: unknown;
   let allQuota = true;
-  outer: for (const id of keys.llm.models) {
+  const plan = [keys.llm, ...keys.fallbacks].flatMap((c) => c.models.map((id) => ({ c, id })));
+  outer: for (const { c, id } of plan) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const left = deadline - Date.now();
       if (left < 5000) break outer;
@@ -134,15 +146,15 @@ export async function ask(
           id: `nightshift-${who}`,
           name: CREW[who].name,
           instructions: CREW[who].instructions,
-          model: [{ model: modelFor(keys.llm.provider, keys.llm.key, id), maxRetries: 0 }],
+          model: [{ model: modelFor(c.provider, c.key, id), maxRetries: 0 }],
         });
         const res = await agent.generate(prompt, { abortSignal: AbortSignal.timeout(Math.min(CALL_TIMEOUT_MS, left)) });
-        if (res.text?.trim()) return { text: res.text, model: id };
+        if (res.text?.trim()) return { text: res.text, model: id, provider: c.provider };
         throw new Error('Empty response');
       } catch (e) {
         lastError = e;
         const msg = String((e as Error)?.message ?? e);
-        if (/per ?day|exceeded your current quota|insufficient_quota|credit balance/i.test(msg)) continue outer;
+        if (/per ?day|exceeded your current quota|insufficient_quota|credit balance|free-models-per-day/i.test(msg)) continue outer;
         allQuota = false;
         const busy = /high demand|overloaded|429|503|rate|unavailable|timeout|aborted/i.test(msg);
         if (!busy) continue outer;
@@ -154,7 +166,7 @@ export async function ask(
     throw new Error(
       keys.llm.own
         ? `${CREW[who].name} could not run: your ${keys.llm.provider} key is out of quota.`
-        : `${CREW[who].name} could not run: the free crew used up today's Gemini quota. Add your own key on the Keys page, or try again tomorrow.`,
+        : `${CREW[who].name} could not run: the free crew used up today's model quota. Add your own key on the Keys page, or try again tomorrow.`,
     );
   }
   throw new Error(`${CREW[who].name} could not reach the model: ${String((lastError as Error)?.message ?? lastError ?? 'out of time').slice(0, 300)}`);

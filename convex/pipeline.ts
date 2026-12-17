@@ -73,8 +73,8 @@ function whose(k: { own: boolean }) {
   return k.own ? 'your key' : 'the free crew key';
 }
 
-function llmLabel(keys: CrewKeys, model: string) {
-  return `${keys.llm.provider}/${model} (${whose(keys.llm)})`;
+function llmLabel(keys: CrewKeys, model: string, provider: string = keys.llm.provider) {
+  return `${provider}/${model} (${whose(keys.llm)})`;
 }
 
 // ---- 1. Pitch: voice note -> text (AssemblyAI) ----
@@ -122,7 +122,7 @@ export const scout = internalAction({
       const p = parseJson<{ workingName: string; oneLiner: string; queries: string[] }>(plan.text);
       await ctx.runMutation(internal.shifts.patch, {
         shiftId,
-        fields: { title: p.workingName || shift.title, llmLabel: llmLabel(keys, plan.model) },
+        fields: { title: p.workingName || shift.title, llmLabel: llmLabel(keys, plan.model, plan.provider) },
       });
       await log('info', `Working name: ${p.workingName}. ${p.oneLiner}`, 'Mastra');
 
