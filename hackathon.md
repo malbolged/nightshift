@@ -13,12 +13,12 @@
 - **Auth:** WorkOS
 - **AI models:** gemini-4-hydrogen with gemini-3.6-flash, gemini-3.5-flash, gemini-3.8-flash and gemini-3.5-flash-lite as fallbacks, then OpenRouter free models (openrouter/free, nemotron-3-ultra) (default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
 - **Started:** 2026-12-16T20:50:52Z
-- **Last updated:** 2026-12-17T05:13:07Z
+- **Last updated:** 2026-12-17T05:28:57Z
 
 ## Partner evidence
 
 - **Convex:** realtime war room, shift pipeline as chained scheduled actions, generated sites and waitlist served from HTTP actions, audio and pages in file storage (`convex/schema.ts`, `convex/shifts.ts`, `convex/pipeline.ts`, `convex/http.ts`)
-- **WorkOS:** AuthKit sign-in, with Convex validating WorkOS JWTs (`convex/auth.config.ts`, `src/main.tsx`)
+- **WorkOS:** AuthKit sign-in, with Convex validating WorkOS JWTs; each deploy sets the AuthKit redirect, homepage and CORS origin (`convex/auth.config.ts`, `convex.json`, `src/main.tsx`)
 - **Firecrawl:** Scout searches the web for competitors and reads their pages as markdown (`convex/crew.ts`)
 - **Daytona:** Builder checks every generated page in a throwaway sandbox (`convex/crew.ts`)
 - **Mastra:** Scout, Builder and Herald are Mastra agents on a pluggable model (`convex/crew.ts`)
@@ -46,11 +46,14 @@ Verified the remaining paths. A voice note now goes through AssemblyAI into a fu
 ### 2026-12-17 - 8e91d40
 First commit, published as the public repo `malbolged/nightshift`. It holds the v1 described above: the five-step crew, bring-your-own keys, the generated site and waitlist routes, the war room and the Sentry tunnel. Not deployed to production yet.
 
-### 2026-12-17 - working tree
+### 2026-12-17 - f70f60b
 Deployed to production. Vercel runs `npx convex deploy` before the Vite build, so each deploy pushes the Convex functions and sets the WorkOS redirect, homepage and CORS origin for the live URL. The production deployment has its own WorkOS environment, partner keys and encryption secret. If no redirect URI is set, sign-in falls back to the page's own origin. A fresh demo shift (NudgeNote) ran end to end on production and passed 8/8 sandbox checks (`vercel.json`, `convex.json`, `src/main.tsx`).
 
-### 2026-12-17 - working tree
+### 2026-12-17 - 978547e
 The Gemini free tier allows 20 requests a day per model, and a busy shift on production used them up. The crew now skips a model that is out of daily quota and moves to the next one, gives busy models two short retries, and caps each call so a step finishes inside the 10-minute action limit. A watchdog marks a step failed if its action dies anyway. A Gemini text-to-speech voice memo (PlotTwist) then ran end to end on production: AssemblyAI transcribed it, the crew fell back to gemini-3.6-flash, and the page passed 8/8 sandbox checks (`convex/crew.ts`, `convex/pipeline.ts`, `convex/shifts.ts`).
 
-### 2026-12-17 - working tree
+### 2026-12-17 - 536aeb2
 Added a second fallback for the free crew. When every Gemini model is out of daily quota, Mastra calls OpenRouter's free models: `openrouter/free` first, then Nemotron Ultra and GLM. The war room label shows which provider ran. Users with their own key are unaffected (`convex/crew.ts`, `convex/pipeline.ts`).
+
+### 2026-12-17 - working tree
+Tested sign-in on the live site. WorkOS AuthKit redirected back to `/callback`, Convex accepted the token, and the signed-in dashboard, Keys page and a new typed shift all worked under a real WorkOS user. That shift (PupRoute) finished on gemini-3.6-flash and its page passed 8/8 sandbox checks. After sign-in the address bar kept the `/callback` path, so AuthKit's redirect callback now resets it to the app root (`src/main.tsx`).

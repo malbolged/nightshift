@@ -29,6 +29,8 @@ createRoot(document.getElementById('root')!, {
       <AuthKitProvider
         clientId={import.meta.env.VITE_WORKOS_CLIENT_ID}
         redirectUri={import.meta.env.VITE_WORKOS_REDIRECT_URI || `${window.location.origin}/callback`}
+        // Drop the /callback path once sign-in completes; routes live in the hash.
+        onRedirectCallback={() => window.history.replaceState(null, '', `/${window.location.hash}`)}
       >
         <ConvexProviderWithAuthKit client={convex} useAuth={useAuth}>
           <App />
