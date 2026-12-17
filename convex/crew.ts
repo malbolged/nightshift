@@ -21,7 +21,9 @@ export type CrewKeys = {
 };
 
 const DEFAULT_MODELS: Record<LlmProvider, string[]> = {
-  gemini: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+  // Each Gemini model has its own free-tier daily quota, so a longer list
+  // keeps the free crew working after the first model runs out.
+  gemini: ['gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'],
   anthropic: ['claude-sonnet-5-5'],
   openai: ['gpt-5.5'],
   openrouter: ['openrouter/auto'],
@@ -108,36 +110,54 @@ export const CREW = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Ask one crew member. Tries each configured model, with a short backoff on
-// "busy" errors, which free tiers return under load.
+// Ask one crew member. Tries each configured model in turn. A model that is
+// out of daily quota is skipped at once; a busy model gets two short retries.
+// The whole call stops after ASK_BUDGET_MS so a step can still finish inside
+// the 10-minute action limit.
+const ASK_BUDGET_MS = 6 * 60 * 1000;
+const CALL_TIMEOUT_MS = 3 * 60 * 1000;
+
 export async function ask(
   keys: CrewKeys,
   who: keyof typeof CREW,
   prompt: string,
 ): Promise<{ text: string; model: string }> {
+  const deadline = Date.now() + ASK_BUDGET_MS;
   let lastError: unknown;
-  for (const id of keys.llm.models) {
+  let allQuota = true;
+  outer: for (const id of keys.llm.models) {
     for (let attempt = 0; attempt < 3; attempt++) {
+      const left = deadline - Date.now();
+      if (left < 5000) break outer;
       try {
         const agent = new Agent({
           id: `nightshift-${who}`,
           name: CREW[who].name,
           instructions: CREW[who].instructions,
-          model: modelFor(keys.llm.provider, keys.llm.key, id),
+          model: [{ model: modelFor(keys.llm.provider, keys.llm.key, id), maxRetries: 0 }],
         });
-        const res = await agent.generate(prompt);
+        const res = await agent.generate(prompt, { abortSignal: AbortSignal.timeout(Math.min(CALL_TIMEOUT_MS, left)) });
         if (res.text?.trim()) return { text: res.text, model: id };
         throw new Error('Empty response');
       } catch (e) {
         lastError = e;
         const msg = String((e as Error)?.message ?? e);
-        const busy = /high demand|overloaded|429|503|rate|quota|unavailable/i.test(msg);
-        if (!busy) break;
-        await sleep(2000 * (attempt + 1));
+        if (/per ?day|exceeded your current quota|insufficient_quota|credit balance/i.test(msg)) continue outer;
+        allQuota = false;
+        const busy = /high demand|overloaded|429|503|rate|unavailable|timeout|aborted/i.test(msg);
+        if (!busy) continue outer;
+        await sleep(3000 * (attempt + 1));
       }
     }
   }
-  throw new Error(`${CREW[who].name} could not reach the model: ${String((lastError as Error)?.message ?? lastError).slice(0, 300)}`);
+  if (allQuota && lastError) {
+    throw new Error(
+      keys.llm.own
+        ? `${CREW[who].name} could not run: your ${keys.llm.provider} key is out of quota.`
+        : `${CREW[who].name} could not run: the free crew used up today's Gemini quota. Add your own key on the Keys page, or try again tomorrow.`,
+    );
+  }
+  throw new Error(`${CREW[who].name} could not reach the model: ${String((lastError as Error)?.message ?? lastError ?? 'out of time').slice(0, 300)}`);
 }
 
 // Pull the first JSON object out of a model reply.

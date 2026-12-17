@@ -52,6 +52,9 @@ async function setup(ctx: ActionCtx, shiftId: Id<'shifts'>, step: Step) {
   if (!shift) throw new Error('Shift not found');
   const keys = await resolveKeys(await ctx.runQuery(internal.keys.encryptedFor, { owner: shift.owner }));
   await ctx.runMutation(internal.shifts.patch, { shiftId, fields: { status: 'running', currentStep: step } });
+  // If this action dies at the 10-minute limit, nothing else marks the shift
+  // failed. The watchdog does, unless the shift has moved on by then.
+  await ctx.scheduler.runAfter(11 * 60 * 1000, internal.shifts.watchdog, { shiftId, step });
   const log = (kind: 'start' | 'info' | 'done' | 'skip' | 'error', message: string, partner?: string) =>
     ctx.runMutation(internal.shifts.log, { shiftId, step, kind, message, partner });
   return { shift, keys, log };

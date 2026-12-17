@@ -225,6 +225,17 @@ export const log = internalMutation({
   },
 });
 
+export const watchdog = internalMutation({
+  args: { shiftId: v.id('shifts'), step: stepName },
+  handler: async (ctx, { shiftId, step }) => {
+    const shift = await ctx.db.get(shiftId);
+    if (!shift || shift.status !== 'running' || shift.currentStep !== step) return;
+    const message = `The ${step} step ran out of time. Start a new shift to try again.`;
+    await ctx.db.insert('events', { shiftId, step, kind: 'error', message });
+    await ctx.db.patch(shiftId, { status: 'failed', error: message, finishedAt: Date.now() });
+  },
+});
+
 export const setDemo = internalMutation({
   args: { shiftId: v.id('shifts'), isDemo: v.boolean() },
   handler: async (ctx, { shiftId, isDemo }) => {

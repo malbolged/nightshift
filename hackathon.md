@@ -11,9 +11,9 @@
 - **Partner stack:** convex, workos, firecrawl, daytona, mastra, assemblyai, sentry, anchorbrowser
 - **Convex features:** schema, indexes, queries, mutations, actions, HTTP actions, scheduled functions, file storage, realtime queries
 - **Auth:** WorkOS
-- **AI models:** gemini-4-hydrogen, gemini-3.8-flash (Gemini API, default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
+- **AI models:** gemini-4-hydrogen with gemini-3.6-flash, gemini-3.5-flash, gemini-3.8-flash and gemini-3.5-flash-lite as fallbacks (Gemini API free tier, default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
 - **Started:** 2026-12-16T20:50:52Z
-- **Last updated:** 2026-12-17T04:24:42Z
+- **Last updated:** 2026-12-17T05:07:31Z
 
 ## Partner evidence
 
@@ -48,3 +48,6 @@ First commit, published as the public repo `malbolged/nightshift`. It holds the 
 
 ### 2026-12-17 - working tree
 Deployed to production. Vercel runs `npx convex deploy` before the Vite build, so each deploy pushes the Convex functions and sets the WorkOS redirect, homepage and CORS origin for the live URL. The production deployment has its own WorkOS environment, partner keys and encryption secret. If no redirect URI is set, sign-in falls back to the page's own origin. A fresh demo shift (NudgeNote) ran end to end on production and passed 8/8 sandbox checks (`vercel.json`, `convex.json`, `src/main.tsx`).
+
+### 2026-12-17 - working tree
+The Gemini free tier allows 20 requests a day per model, and a busy shift on production used them up. The crew now skips a model that is out of daily quota and moves to the next one, gives busy models two short retries, and caps each call so a step finishes inside the 10-minute action limit. A watchdog marks a step failed if its action dies anyway. A Gemini text-to-speech voice memo (PlotTwist) then ran end to end on production: AssemblyAI transcribed it, the crew fell back to gemini-3.6-flash, and the page passed 8/8 sandbox checks (`convex/crew.ts`, `convex/pipeline.ts`, `convex/shifts.ts`).
