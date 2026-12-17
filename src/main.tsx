@@ -28,7 +28,7 @@ createRoot(document.getElementById('root')!, {
     >
       <AuthKitProvider
         clientId={import.meta.env.VITE_WORKOS_CLIENT_ID}
-        redirectUri={import.meta.env.VITE_WORKOS_REDIRECT_URI}
+        redirectUri={import.meta.env.VITE_WORKOS_REDIRECT_URI || `${window.location.origin}/callback`}
       >
         <ConvexProviderWithAuthKit client={convex} useAuth={useAuth}>
           <App />

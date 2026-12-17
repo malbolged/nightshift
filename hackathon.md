@@ -3,17 +3,17 @@
 - **Project:** Nightshift
 - **Event:** Build Break
 - **What it does:** An overnight AI crew that turns a voice note about a startup idea into competitor research, a tested landing page with a live waitlist, and a morning briefing.
-- **Live app:** not deployed
+- **Live app:** https://nightshift-kappa.vercel.app
 - **Repo:** https://github.com/malbolged/nightshift
-- **Frontend:** not deployed
-- **Convex deployment:** not deployed
+- **Frontend:** Vercel
+- **Convex deployment:** https://capable-stork-402.convex.cloud
 - **Components:** none
 - **Partner stack:** convex, workos, firecrawl, daytona, mastra, assemblyai, sentry, anchorbrowser
 - **Convex features:** schema, indexes, queries, mutations, actions, HTTP actions, scheduled functions, file storage, realtime queries
 - **Auth:** WorkOS
 - **AI models:** gemini-4-hydrogen, gemini-3.8-flash (Gemini API, default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
 - **Started:** 2026-12-16T20:50:52Z
-- **Last updated:** 2026-12-17T00:08:47Z
+- **Last updated:** 2026-12-17T04:24:42Z
 
 ## Partner evidence
 
@@ -45,3 +45,6 @@ Verified the remaining paths. A voice note now goes through AssemblyAI into a fu
 
 ### 2026-12-17 - 8e91d40
 First commit, published as the public repo `malbolged/nightshift`. It holds the v1 described above: the five-step crew, bring-your-own keys, the generated site and waitlist routes, the war room and the Sentry tunnel. Not deployed to production yet.
+
+### 2026-12-17 - working tree
+Deployed to production. Vercel runs `npx convex deploy` before the Vite build, so each deploy pushes the Convex functions and sets the WorkOS redirect, homepage and CORS origin for the live URL. The production deployment has its own WorkOS environment, partner keys and encryption secret. If no redirect URI is set, sign-in falls back to the page's own origin. A fresh demo shift (NudgeNote) ran end to end on production and passed 8/8 sandbox checks (`vercel.json`, `convex.json`, `src/main.tsx`).
