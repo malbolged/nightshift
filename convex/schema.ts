@@ -48,6 +48,13 @@ export default defineSchema({
     isDemo: v.optional(v.boolean()),
     error: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
+    // Game layer. All optional so older rows stay valid.
+    dare: v.optional(v.boolean()), // pitched on Tonight's Dare
+    nightKey: v.optional(v.string()), // the user's local calendar night, YYYY-MM-DD
+    awarded: v.optional(v.boolean()), // XP and badges already granted
+    xp: v.optional(v.number()),
+    score: v.optional(v.number()),
+    rarity: v.optional(v.string()),
   })
     .index('by_owner', ['owner'])
     .index('by_demo', ['isDemo']),
@@ -77,6 +84,20 @@ export default defineSchema({
     last4: v.string(),
     model: v.optional(v.string()),
   }).index('by_owner_provider', ['owner', 'provider']),
+
+  // Per-user game progress. Kept apart from shifts so deleting a shift never
+  // takes XP, streaks or badges away.
+  profiles: defineTable({
+    owner: v.string(),
+    xp: v.number(),
+    cards: v.number(),
+    humans: v.number(),
+    streak: v.number(),
+    bestStreak: v.number(),
+    lastNight: v.optional(v.string()),
+    nightOff: v.number(),
+    badges: v.array(v.object({ id: v.string(), at: v.number() })),
+  }).index('by_owner', ['owner']),
 
   // Per-user preferences.
   settings: defineTable({

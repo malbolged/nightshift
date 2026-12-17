@@ -1,52 +1,84 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
+import { motion } from 'motion/react';
 import { api } from '../../convex/_generated/api';
-import { ago, go } from '../lib/route';
+import { dareFor, localNightKey } from '../../convex/lib/game';
+import { ago, go, STEPS } from '../lib/route';
 import { Sentry } from '../instrument';
 import type { Id } from '../../convex/_generated/dataModel';
+import { Bubble, CREW, Mascot } from './Crew';
+import { IdeaCard } from './IdeaCard';
+import { BadgeCabinet, Celebrations, Hud } from './Hud';
+
+export const DARE_KEY = 'nightshift.takeDare';
 
 export function Dashboard() {
+  const today = useMemo(() => localNightKey(), []);
+  const me = useQuery(api.game.me, { today });
   const shifts = useQuery(api.shifts.mine);
   const keys = useQuery(api.keys.mine);
+  const ownLlm = !!keys?.keys.some((k) => ['gemini', 'anthropic', 'openai', 'openrouter'].includes(k.provider));
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-      <NewShift ownLlm={!!keys?.keys.some((k) => ['gemini', 'anthropic', 'openai', 'openrouter'].includes(k.provider))} />
-      <section className="card">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-white/50">Your shifts</h2>
-        {shifts === undefined ? (
-          <p className="mt-4 text-sm text-white/40">Loading…</p>
-        ) : shifts.length === 0 ? (
-          <p className="mt-4 text-sm text-white/50">No shifts yet. Pitch your first idea.</p>
-        ) : (
-          <ul className="mt-4 flex flex-col divide-y divide-line/60">
-            {shifts.map((s) => (
-              <li key={s._id}>
-                <button onClick={() => go(`/shift/${s._id}`)} className="flex w-full items-center justify-between py-3 text-left hover:text-glow">
-                  <span className="truncate pr-3 font-medium">{s.title}</span>
-                  <span className="flex shrink-0 items-center gap-2 text-xs text-white/50">
-                    <StatusDot status={s.status} />
-                    {s.status === 'running' ? s.currentStep : s.status} · {ago(s._creationTime)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+    <div className="flex flex-col gap-8">
+      {me ? <Hud me={me} /> : <div className="card h-32 animate-pulse" />}
+      {me && <Celebrations me={me} />}
+
+      <div className="grid gap-8 lg:grid-cols-[1.05fr_1fr]">
+        <NewShift ownLlm={ownLlm} today={today} fuelLeft={me?.fuel.left ?? 3} />
+        <Deck shifts={shifts} />
+      </div>
+
+      {me && <BadgeCabinet me={me} />}
     </div>
   );
 }
 
-export function StatusDot({ status }: { status: string }) {
-  const color =
-    status === 'done' ? 'bg-emerald-400' : status === 'failed' ? 'bg-rose-400' : status === 'running' ? 'bg-glow twinkle' : 'bg-white/30';
-  return <span className={`inline-block h-2 w-2 rounded-full ${color}`} />;
+function Deck({ shifts }: { shifts: ReturnType<typeof useQuery<typeof api.shifts.mine>> }) {
+  return (
+    <section className="card sh-sky">
+      <div className="flex items-baseline justify-between">
+        <h2 className="label text-sky">Your idea deck</h2>
+        {shifts && <span className="font-pixel text-[10px] text-white/50">{shifts.filter((s) => s.status === 'done').length} minted</span>}
+      </div>
+      {shifts === undefined ? (
+        <p className="mt-6 font-pixel text-xs uppercase text-white/40">Shuffling…</p>
+      ) : shifts.length === 0 ? (
+        <div className="mt-6 flex flex-col items-center gap-3 text-center">
+          <Mascot who="scout" size={110} sleepy />
+          <p className="font-display text-xl font-extrabold">Empty deck. Suspiciously quiet.</p>
+          <p className="max-w-xs text-sm text-white/60">Pitch your first idea and the crew mints your first card by sunrise.</p>
+        </div>
+      ) : (
+        <div className="mt-6 flex max-h-[640px] flex-wrap justify-center gap-6 overflow-y-auto px-1 pb-4 pt-1 sm:justify-start">
+          {shifts.map((s, i) => {
+            const running = s.status === 'running' || s.status === 'queued';
+            const step = STEPS.find((x) => x.key === s.currentStep);
+            return (
+              <div key={s._id} className="flex flex-col items-center gap-1.5">
+                <IdeaCard
+                  card={s.card}
+                  size="sm"
+                  tilt={[-2, 2, -1, 1.5][i % 4]}
+                  pending={running ? `${step ? CREW[step.key].name : 'Crew'} at work` : s.status === 'failed' ? 'crew tripped' : undefined}
+                  onClick={() => go(`/shift/${s._id}`)}
+                />
+                <span className="font-pixel text-[9px] uppercase text-white/40">{ago(s._creationTime)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
 }
 
-function NewShift({ ownLlm }: { ownLlm: boolean }) {
+function NewShift({ ownLlm, today, fuelLeft }: { ownLlm: boolean; today: string; fuelLeft: number }) {
   const generateUploadUrl = useMutation(api.shifts.generateUploadUrl);
   const create = useMutation(api.shifts.create);
+  const dare = dareFor(today);
   const [text, setText] = useState('');
+  const [onDare, setOnDare] = useState(false);
   const [audio, setAudio] = useState<Blob | null>(null);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -54,10 +86,28 @@ function NewShift({ ownLlm }: { ownLlm: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<number | null>(null);
+  const audioUrl = useMemo(() => (audio ? URL.createObjectURL(audio) : null), [audio]);
 
-  useEffect(() => () => {
-    if (timer.current) window.clearInterval(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) window.clearInterval(timer.current);
+    },
+    [],
+  );
+
+  // Coming back from the landing page's "take the dare" button.
+  useEffect(() => {
+    if (localStorage.getItem(DARE_KEY) === today) {
+      localStorage.removeItem(DARE_KEY);
+      takeDare();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today]);
+
+  function takeDare() {
+    setOnDare(true);
+    setText((t) => t || `Tonight's dare: ${dare}. My take: `);
+  }
 
   async function startRecording() {
     setError(null);
@@ -86,7 +136,7 @@ function NewShift({ ownLlm }: { ownLlm: boolean }) {
   }
 
   function stopRecording() {
-    recorder.current?.state === 'recording' && recorder.current.stop();
+    if (recorder.current?.state === 'recording') recorder.current.stop();
     if (timer.current) window.clearInterval(timer.current);
     setRecording(false);
   }
@@ -102,59 +152,102 @@ function NewShift({ ownLlm }: { ownLlm: boolean }) {
         audioId = (await res.json()).storageId;
       }
       const id = await Sentry.startSpan({ name: 'shift.create', op: 'nightshift' }, () =>
-        create({ pitchText: text.trim() || undefined, audioId }),
+        create({ pitchText: text.trim() || undefined, audioId, dare: onDare || undefined, nightKey: today }),
       );
       go(`/shift/${id}`);
     } catch (e) {
-      setError(String((e as Error)?.message ?? e).replace(/^.*Uncaught Error: /, '').split('\n')[0]);
+      setError(
+        String((e as Error)?.message ?? e)
+          .replace(/^.*Uncaught Error: /, '')
+          .split('\n')[0],
+      );
     } finally {
       setBusy(false);
     }
   }
 
+  const empty = !ownLlm && fuelLeft <= 0;
   return (
-    <section className="card">
-      <h2 className="text-xl font-semibold">Clock in a new shift</h2>
-      <p className="mt-1 text-sm text-white/60">Tell the crew your idea like you would tell a friend. Thirty seconds is plenty.</p>
-
-      <div className="mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line p-6">
-        {recording ? (
-          <button className="btn-primary bg-rose-500 px-6 py-3" onClick={stopRecording}>
-            ■ Stop · {seconds}s
-          </button>
-        ) : (
-          <button className="btn-primary px-6 py-3" onClick={() => void startRecording()} disabled={busy}>
-            ● {audio ? 'Record again' : 'Record a voice note'}
-          </button>
-        )}
-        {audio && !recording && (
-          <div className="flex w-full items-center gap-3">
-            <audio controls src={URL.createObjectURL(audio)} className="w-full" />
-            <button className="btn-ghost" onClick={() => setAudio(null)}>
-              Discard
-            </button>
+    <section className="flex flex-col gap-6">
+      {/* Tonight's dare */}
+      <div className={`sticker sh-black -rotate-1 ${onDare ? 'bg-mint' : 'bg-lemon'}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="label">Tonight's dare · +30 xp</p>
+            <p className="mt-1 font-display text-2xl font-black leading-tight">“Pitch {dare}.”</p>
           </div>
-        )}
-        <p className="text-xs text-white/40">Transcribed by AssemblyAI</p>
-      </div>
-
-      <div className="my-4 flex items-center gap-3 text-xs text-white/40">
-        <span className="h-px flex-1 bg-line" /> or type it <span className="h-px flex-1 bg-line" />
-      </div>
-      <textarea
-        className="input min-h-28"
-        placeholder="An app that turns a photo of your fridge into a 3-day meal plan for busy parents…"
-        value={text}
-        maxLength={4000}
-        onChange={(e) => setText(e.target.value)}
-      />
-
-      {error && <p className="mt-3 rounded-xl bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>}
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <p className="text-xs text-white/40">{ownLlm ? 'Running on your own LLM key.' : 'Free crew: 3 shifts a day.'}</p>
-        <button className="btn-primary" disabled={busy || recording || (!audio && !text.trim())} onClick={() => void submit()}>
-          {busy ? 'Clocking in…' : 'Start the night shift →'}
+          <span className="text-3xl" aria-hidden>
+            ⚑
+          </span>
+        </div>
+        <button className="btn btn-pink mt-3 px-4 py-2" onClick={takeDare} disabled={onDare}>
+          {onDare ? 'Dare accepted ✓' : 'Take the dare'}
         </button>
+      </div>
+
+      {/* The Moonline */}
+      <div className="card sh-pink">
+        <div className="flex items-center gap-4">
+          <Mascot who="pitch" size={84} active={recording} />
+          <div>
+            <h2 className="font-display text-2xl font-black leading-tight">Call the Moonline</h2>
+            <p className="text-sm text-white/60">Tell the crew your idea like you'd tell a friend. Thirty seconds is plenty.</p>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-col items-center gap-3 rounded-2xl border-[3px] border-dashed border-line p-5">
+          {recording ? (
+            <>
+              <div className="flex h-10 items-end gap-1" aria-hidden>
+                {Array.from({ length: 14 }, (_, i) => (
+                  <span key={i} className="eq w-2 rounded-sm bg-pink" style={{ animationDelay: `${(i % 5) * 0.12}s` }} />
+                ))}
+              </div>
+              <button className="btn btn-paper px-6 py-3" onClick={stopRecording}>
+                ■ Hang up · {seconds}s
+              </button>
+            </>
+          ) : (
+            <button className="btn btn-pink px-6 py-3 text-lg" onClick={() => void startRecording()} disabled={busy}>
+              ● {audio ? 'Record again' : 'Record a voice note'}
+            </button>
+          )}
+          {audio && audioUrl && !recording && (
+            <div className="flex w-full items-center gap-3">
+              <audio controls src={audioUrl} className="w-full" />
+              <button className="btn-ghost" onClick={() => setAudio(null)}>
+                Toss
+              </button>
+            </div>
+          )}
+          <p className="font-pixel text-[9px] uppercase text-white/40">Transcribed by AssemblyAI</p>
+        </div>
+
+        <div className="my-4 flex items-center gap-3 font-pixel text-[10px] uppercase text-white/40">
+          <span className="h-[3px] flex-1 rounded bg-line" /> or type it <span className="h-[3px] flex-1 rounded bg-line" />
+        </div>
+        <textarea
+          className="input min-h-28"
+          placeholder="An app that turns a photo of your fridge into a 3-day meal plan for busy parents…"
+          value={text}
+          maxLength={4000}
+          onChange={(e) => setText(e.target.value)}
+        />
+
+        {error && (
+          <motion.div initial={{ scale: 0.9, rotate: -2 }} animate={{ scale: 1, rotate: 0 }} className="mt-4 flex items-start gap-3">
+            <Mascot who="scout" size={48} sleepy />
+            <Bubble tone="pink">{error}</Bubble>
+          </motion.div>
+        )}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="font-pixel text-[10px] uppercase text-white/50">
+            {ownLlm ? 'Running on your own key · no cap' : empty ? 'Crew is out of fuel tonight' : `${fuelLeft} free shift${fuelLeft === 1 ? '' : 's'} left tonight`}
+          </p>
+          <button className="btn px-6 py-3 text-base" disabled={busy || recording || empty || (!audio && !text.trim())} onClick={() => void submit()}>
+            {busy ? 'Waking the crew…' : 'Start the night shift →'}
+          </button>
+        </div>
       </div>
     </section>
   );

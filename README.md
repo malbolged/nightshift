@@ -26,6 +26,17 @@ Around the crew:
 - **WorkOS AuthKit** handles sign-in.
 - **Sentry** watches the browser.
 
+## The game
+
+Every finished night mints an idea card. Rarity, from Common to Legendary, comes from what the crew proved: competitors found, sandbox checks passed and a real browser signup. Cards earn XP toward ten ranks, from Sleepwalker to Nocturnal Legend.
+
+- **Moon chain:** any pitch on a night lights that night's moon. Seven nights in a row earns a Night Off pass (up to 2) that covers one missed night.
+- **Tonight's Dare:** one idea prompt a night, the same for everyone, worth +30 XP.
+- **Badges:** 12 to collect, such as Clean Build (8/8 checks) and Real Human (a stranger joins your waitlist, +25 XP each time).
+- **Crew fuel:** the free crew's 3 shifts a day, shown as batteries that refill 24 hours after use.
+
+Progress lives in the `profiles` table and is granted once, when a shift finishes (`convex/game.ts`). The scoring rules are plain TypeScript shared by the backend and the app (`convex/lib/game.ts`).
+
 ## Bring your own keys
 
 The free crew uses shared keys on the Gemini API free tier, capped at 3 shifts per user per day. Each Gemini model has its own daily quota, so the crew moves down a list of Gemini models, then to OpenRouter's free models. Under **Keys**, each user can add their own LLM key (Gemini, Anthropic, OpenAI or OpenRouter) and their own partner keys.

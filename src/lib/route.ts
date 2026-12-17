@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 
-export type Route = { name: 'home' } | { name: 'settings' } | { name: 'shift'; id: string };
+export type Route = { name: 'home' } | { name: 'settings' } | { name: 'kit' } | { name: 'shift'; id: string };
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/');
   if (parts[0] === 'settings') return { name: 'settings' };
+  if (parts[0] === 'kit' && import.meta.env.DEV) return { name: 'kit' };
   if (parts[0] === 'shift' && parts[1]) return { name: 'shift', id: parts[1] };
   return { name: 'home' };
 }

@@ -312,6 +312,8 @@ export const briefing = internalAction({
         fields: { brief: JSON.stringify(brief), status: 'done', finishedAt: Date.now() },
       });
       await log('done', 'Shift complete. Good morning.', 'Mastra');
+      const card = await ctx.runMutation(internal.game.award, { shiftId });
+      if (card) await log('info', `Card minted: ${card.rarity} · score ${card.score} · +${card.xp} XP`, 'Convex');
     } catch (e) {
       await fail(ctx, shiftId, 'briefing', e);
     }

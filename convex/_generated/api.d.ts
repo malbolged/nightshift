@@ -9,10 +9,12 @@
  */
 
 import type * as crew from "../crew.js";
+import type * as game from "../game.js";
 import type * as http from "../http.js";
 import type * as keys from "../keys.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_crypto from "../lib/crypto.js";
+import type * as lib_game from "../lib/game.js";
 import type * as pipeline from "../pipeline.js";
 import type * as shifts from "../shifts.js";
 
@@ -24,10 +26,12 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   crew: typeof crew;
+  game: typeof game;
   http: typeof http;
   keys: typeof keys;
   "lib/auth": typeof lib_auth;
   "lib/crypto": typeof lib_crypto;
+  "lib/game": typeof lib_game;
   pipeline: typeof pipeline;
   shifts: typeof shifts;
 }>;

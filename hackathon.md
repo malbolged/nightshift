@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** gemini-4-hydrogen with gemini-3.6-flash, gemini-3.5-flash, gemini-3.8-flash and gemini-3.5-flash-lite as fallbacks, then OpenRouter free models (openrouter/free, nemotron-3-ultra) (default crew); user-supplied Anthropic, OpenAI or OpenRouter models via bring-your-own keys
 - **Started:** 2026-12-16T20:50:52Z
-- **Last updated:** 2026-12-17T05:28:57Z
+- **Last updated:** 2026-12-17T07:29:12Z
 
 ## Partner evidence
 
@@ -57,3 +57,6 @@ Added a second fallback for the free crew. When every Gemini model is out of dai
 
 ### 2026-12-17 - working tree
 Tested sign-in on the live site. WorkOS AuthKit redirected back to `/callback`, Convex accepted the token, and the signed-in dashboard, Keys page and a new typed shift all worked under a real WorkOS user. That shift (PupRoute) finished on gemini-3.6-flash and its page passed 8/8 sandbox checks. After sign-in the address bar kept the `/callback` path, so AuthKit's redirect callback now resets it to the app root (`src/main.tsx`).
+
+### 2026-12-17 - working tree
+Redesigned the app as a game. Five original crew mascots (a night radio, an owl, a raccoon, a bat and a rooster) work the war room; the sky moves from midnight to sunrise as steps finish, and a finished shift flips over into a collectible idea card with a rarity from Common to Legendary. A new `profiles` table holds XP, ranks, a nightly streak with Night Off passes, 12 badges and Tonight's Dare. Awards happen once, when a shift finishes, so they survive deleting a shift. Also fixed sign-in not surviving a reload on production by keeping the AuthKit session in localStorage until there's a custom auth domain, and made the model fallback bench a model for an hour when it is out of quota and for 10 minutes when it hangs (per key, in memory), after a timed-out call used up a Scout step's budget. Streak dates from the browser are accepted only within a day of the server date, and waitlist XP is capped at 10 visitors per shift. A test shift then ran end to end and minted a Rare card worth 120 XP (`convex/crew.ts`, `convex/game.ts`, `convex/lib/game.ts`, `convex/schema.ts`, `src/components/WarRoom.tsx`, `src/components/Dashboard.tsx`, `src/components/IdeaCard.tsx`, `src/main.tsx`).

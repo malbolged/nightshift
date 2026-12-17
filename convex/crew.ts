@@ -121,26 +121,40 @@ export const CREW = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Ask one crew member. Tries each configured model in turn. A model that is
-// out of daily quota is skipped at once; a busy model gets two short retries.
-// The whole call stops after ASK_BUDGET_MS so a step can still finish inside
-// the 10-minute action limit.
-const ASK_BUDGET_MS = 6 * 60 * 1000;
-const CALL_TIMEOUT_MS = 3 * 60 * 1000;
+// Ask one crew member. Tries each configured model in turn:
+// - out of daily quota: skipped, and remembered for an hour;
+// - busy (503/429): one short retry, then the next model;
+// - hung or blank: the call is cut at the crew member's limit and the model is benched
+//   for 10 minutes so the next ask doesn't wait on it again.
+// Each crew member has a time budget per ask that keeps its step inside the
+// 10-minute action limit (Scout asks twice; Builder writes a whole page).
+const LIMITS: Record<keyof typeof CREW, { budget: number; call: number }> = {
+  scout: { budget: 4 * 60_000, call: 90_000 },
+  builder: { budget: 7.5 * 60_000, call: 200_000 },
+  herald: { budget: 5 * 60_000, call: 100_000 },
+};
+const benched = new Map<string, number>();
 
 export async function ask(
   keys: CrewKeys,
   who: keyof typeof CREW,
   prompt: string,
 ): Promise<{ text: string; model: string; provider: LlmProvider }> {
-  const deadline = Date.now() + ASK_BUDGET_MS;
+  const { budget, call } = LIMITS[who];
+  const deadline = Date.now() + budget;
   let lastError: unknown;
   let allQuota = true;
-  const plan = [keys.llm, ...keys.fallbacks].flatMap((c) => c.models.map((id) => ({ c, id })));
-  outer: for (const { c, id } of plan) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+  // Benching is per key: the free crew running dry never blocks someone's own key.
+  const all = [keys.llm, ...keys.fallbacks].flatMap((c) =>
+    c.models.map((id) => ({ c, id, slot: `${c.own ? `own:${c.key.slice(-4)}` : 'free'}:${c.provider}:${id}` })),
+  );
+  const fresh = all.filter((m) => (benched.get(m.slot) ?? 0) < Date.now());
+  const plan = fresh.length ? fresh : all;
+  outer: for (const { c, id, slot } of plan) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       const left = deadline - Date.now();
       if (left < 5000) break outer;
+      const started = Date.now();
       try {
         const agent = new Agent({
           id: `nightshift-${who}`,
@@ -148,17 +162,24 @@ export async function ask(
           instructions: CREW[who].instructions,
           model: [{ model: modelFor(c.provider, c.key, id), maxRetries: 0 }],
         });
-        const res = await agent.generate(prompt, { abortSignal: AbortSignal.timeout(Math.min(CALL_TIMEOUT_MS, left)) });
+        const res = await agent.generate(prompt, { abortSignal: AbortSignal.timeout(Math.min(call, left)) });
         if (res.text?.trim()) return { text: res.text, model: id, provider: c.provider };
-        throw new Error('Empty response');
+        // An aborted call can resolve with no text instead of throwing.
+        throw new Error(Date.now() - started >= Math.min(call, left) - 1000 ? 'Timed out' : 'Empty response');
       } catch (e) {
         lastError = e;
         const msg = String((e as Error)?.message ?? e);
-        if (/per ?day|exceeded your current quota|insufficient_quota|credit balance|free-models-per-day/i.test(msg)) continue outer;
+        if (/per ?day|exceeded your current quota|insufficient_quota|credit balance|free-models-per-day/i.test(msg)) {
+          benched.set(slot, Date.now() + 60 * 60 * 1000);
+          continue outer;
+        }
         allQuota = false;
-        const busy = /high demand|overloaded|429|503|rate|unavailable|timeout|aborted/i.test(msg);
-        if (!busy) continue outer;
-        await sleep(3000 * (attempt + 1));
+        if (/timed out|timeout|aborted|empty response/i.test(msg)) {
+          benched.set(slot, Date.now() + 10 * 60 * 1000);
+          continue outer;
+        }
+        if (!/high demand|overloaded|429|503|rate|unavailable/i.test(msg)) continue outer;
+        await sleep(2500);
       }
     }
   }

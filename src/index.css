@@ -1,51 +1,141 @@
 @import 'tailwindcss';
 
+/* Night-shift sticker zine: ink-navy night, cream paper stickers, hard
+   offset shadows, sodium-lamp amber with pink and mint. */
 @theme {
-  --color-night: #070816;
-  --color-ink: #0e1024;
-  --color-panel: #141733;
-  --color-line: #262a52;
-  --color-moon: #f5e6b8;
-  --color-glow: #8b7cff;
-  --color-dawn: #ff9e6d;
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --color-night: #0b0d24;
+  --color-ink: #10132f;
+  --color-panel: #171a3d;
+  --color-line: #2c3170;
+  --color-paper: #fff3dc;
+  --color-paper2: #fbe3b5;
+  --color-amber: #ffb23f;
+  --color-pink: #ff5fa2;
+  --color-mint: #3ee6a8;
+  --color-sky: #7cc6ff;
+  --color-lemon: #ffe45c;
+  --color-coral: #ff7a59;
+  --color-lilac: #a99bff;
+  /* Kept for older class names. */
+  --color-moon: #ffe7a8;
+  --color-glow: #ffb23f;
+  --color-dawn: #ff7a59;
+  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: 'Silkscreen', ui-monospace, monospace;
+  --font-crt: 'VT323', ui-monospace, monospace;
+  --font-mono: 'VT323', ui-monospace, monospace;
 }
 
+html {
+  background: var(--color-night);
+}
+/* Transparent so the fixed sky behind the app shows through. */
+body {
+  background: transparent;
+}
 html,
 body {
-  background: var(--color-night);
-  color: #e8e9f6;
+  color: #f3eee0;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-}
-
-body {
-  background-image:
-    radial-gradient(1200px 600px at 80% -10%, rgba(139, 124, 255, 0.18), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(255, 158, 109, 0.12), transparent 60%);
-  background-attachment: fixed;
   min-height: 100vh;
 }
 
+/* Paper grain over everything. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+::selection {
+  background: var(--color-pink);
+  color: var(--color-night);
+}
+
 @layer components {
+  /* Dark panel with a hard colored shadow. */
   .card {
-    @apply rounded-2xl border border-line bg-panel/70 p-6 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] backdrop-blur;
+    @apply rounded-[20px] border-[3px] border-black bg-panel p-6 text-[#f3eee0];
+    box-shadow: 6px 6px 0 0 var(--sh, var(--color-line));
   }
+  /* Cream sticker. */
+  .sticker {
+    @apply rounded-[20px] border-[3px] border-black bg-paper p-5 text-night;
+    box-shadow: 6px 6px 0 0 var(--sh, #000);
+  }
+  .sh-amber {
+    --sh: var(--color-amber);
+  }
+  .sh-pink {
+    --sh: var(--color-pink);
+  }
+  .sh-mint {
+    --sh: var(--color-mint);
+  }
+  .sh-sky {
+    --sh: var(--color-sky);
+  }
+  .sh-black {
+    --sh: #000;
+  }
+
+  .btn,
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-glow px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-[3px] border-black px-5 py-2.5 font-display text-[15px] font-extrabold tracking-tight text-night transition-[transform,box-shadow] duration-100 select-none disabled:cursor-not-allowed disabled:opacity-50;
+    background: var(--bb, var(--color-amber));
+    box-shadow: 4px 4px 0 0 #000;
+  }
+  .btn:not(:disabled):hover,
+  .btn-primary:not(:disabled):hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 0 #000;
+  }
+  .btn:not(:disabled):active,
+  .btn-primary:not(:disabled):active {
+    transform: translate(4px, 4px);
+    box-shadow: 0 0 0 0 #000;
+  }
+  .btn-pink {
+    --bb: var(--color-pink);
+  }
+  .btn-mint {
+    --bb: var(--color-mint);
+  }
+  .btn-paper {
+    --bb: var(--color-paper);
+  }
+  .btn-sky {
+    --bb: var(--color-sky);
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-medium text-white/80 transition hover:border-glow/60 hover:text-white disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-[3px] border-line bg-transparent px-4 py-2 font-display text-sm font-bold text-[#f3eee0] transition hover:border-amber hover:text-amber disabled:opacity-50;
   }
   .input {
-    @apply w-full rounded-xl border border-line bg-ink px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-glow focus:outline-none;
+    @apply w-full rounded-2xl border-[3px] border-black bg-ink px-4 py-3 text-[15px] text-[#f3eee0] placeholder:text-white/30 focus:border-amber focus:outline-none;
   }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full border border-line bg-ink px-2 py-0.5 text-[11px] font-medium text-white/70;
+    @apply inline-flex items-center gap-1 rounded-full border-2 border-black bg-lemon px-2.5 py-0.5 font-pixel text-[10px] text-night uppercase;
+  }
+  .label {
+    @apply font-pixel text-[11px] tracking-wider uppercase;
+  }
+  .crt {
+    @apply rounded-2xl border-[3px] border-black bg-[#07130f] font-crt text-[19px] leading-[1.15] text-[#9dffcf];
+    box-shadow:
+      inset 0 0 40px rgba(62, 230, 168, 0.12),
+      6px 6px 0 0 var(--color-mint);
+    background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 3px);
   }
 }
 
+/* Motion. Everything below pauses with the footer switch and is off for
+   people who ask their OS for reduced motion. */
 @keyframes twinkle {
   0%,
   100% {
@@ -55,6 +145,173 @@ body {
     opacity: 1;
   }
 }
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(2deg);
+  }
+}
+@keyframes wobble {
+  0%,
+  100% {
+    transform: rotate(var(--r, 0deg));
+  }
+  25% {
+    transform: rotate(calc(var(--r, 0deg) - 3deg)) scale(1.02);
+  }
+  75% {
+    transform: rotate(calc(var(--r, 0deg) + 3deg)) scale(1.02);
+  }
+}
+@keyframes shoot {
+  0% {
+    transform: translate(0, 0) rotate(-24deg);
+    opacity: 0;
+  }
+  3% {
+    opacity: 1;
+  }
+  12% {
+    transform: translate(-420px, 190px) rotate(-24deg);
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes holo {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes stamp {
+  0% {
+    transform: scale(2.2) rotate(-18deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.9) rotate(-8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(-10deg);
+  }
+}
+@keyframes flicker {
+  0%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 0.3;
+  }
+  96% {
+    opacity: 0.9;
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(14px);
+  }
+}
+@keyframes zzz {
+  0% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(14px, -26px) scale(1.1);
+    opacity: 0;
+  }
+}
+
 .twinkle {
-  animation: twinkle 1.6s ease-in-out infinite;
+  animation: twinkle 2.2s ease-in-out infinite;
+}
+.bob {
+  animation: bob 1.4s ease-in-out infinite;
+}
+.wobble-hover:hover {
+  animation: wobble 0.5s ease-in-out;
+}
+.shooting-star {
+  animation: shoot 11s linear infinite;
+}
+.holo {
+  background-image: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 95, 162, 0.35) 35%,
+    rgba(255, 228, 92, 0.35) 45%,
+    rgba(62, 230, 168, 0.35) 55%,
+    rgba(124, 198, 255, 0.35) 65%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  mix-blend-mode: color-dodge;
+  animation: holo 3.2s linear infinite;
+}
+.caret {
+  animation: blink 1s steps(1) infinite;
+}
+.stamp-in {
+  animation: stamp 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.window-flicker {
+  animation: flicker 6s linear infinite;
+}
+.drift {
+  animation: drift 9s ease-in-out infinite;
+}
+.zzz {
+  animation: zzz 2.4s ease-out infinite;
+}
+
+@keyframes eq {
+  0%,
+  100% {
+    height: 20%;
+  }
+  50% {
+    height: 100%;
+  }
+}
+.eq {
+  height: 30%;
+  animation: eq 0.6s ease-in-out infinite;
+}
+
+html.motion-off *,
+html.motion-off *::before,
+html.motion-off *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

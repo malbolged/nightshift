@@ -5,6 +5,8 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { stepName } from './schema';
 import { currentUser, requireUser } from './lib/auth';
+import { MAX_HUMAN_XP_PER_SHIFT, humanJoined, recordNight, validNightKey } from './game';
+import { cardInputFromShift, safeJson, scoreCard } from './lib/game';
 
 // Shifts powered by the app's own (free-tier) keys are capped per user per day.
 // Users who bring their own LLM key are not capped.
@@ -27,8 +29,13 @@ export const generateUploadUrl = mutation({
 });
 
 export const create = mutation({
-  args: { pitchText: v.optional(v.string()), audioId: v.optional(v.id('_storage')) },
-  handler: async (ctx, { pitchText, audioId }): Promise<Id<'shifts'>> => {
+  args: {
+    pitchText: v.optional(v.string()),
+    audioId: v.optional(v.id('_storage')),
+    dare: v.optional(v.boolean()),
+    nightKey: v.optional(v.string()),
+  },
+  handler: async (ctx, { pitchText, audioId, dare, nightKey }): Promise<Id<'shifts'>> => {
     const owner = await requireUser(ctx);
     const text = pitchText?.trim();
     if (!text && !audioId) throw new Error('Record a voice note or type your idea first.');
@@ -61,6 +68,7 @@ export const create = mutation({
       }
     }
 
+    const night = validNightKey(nightKey) ?? new Date().toISOString().slice(0, 10);
     const shiftId = await ctx.db.insert('shifts', {
       owner,
       title: text ? text.slice(0, 60) : 'Voice pitch',
@@ -68,7 +76,10 @@ export const create = mutation({
       pitchText: text,
       audioId,
       usedAppKeys,
+      dare: dare || undefined,
+      nightKey: night,
     });
+    await recordNight(ctx, owner, night);
     await ctx.scheduler.runAfter(0, internal.pipeline.run, { shiftId });
     return shiftId;
   },
@@ -84,7 +95,16 @@ export const mine = query({
       .withIndex('by_owner', (q) => q.eq('owner', owner))
       .order('desc')
       .take(50);
-    return rows.map((s) => ({ _id: s._id, _creationTime: s._creationTime, title: s.title, status: s.status, currentStep: s.currentStep }));
+    return rows.map((s) => ({
+      _id: s._id,
+      _creationTime: s._creationTime,
+      title: s.title,
+      status: s.status,
+      currentStep: s.currentStep,
+      nightKey: s.nightKey ?? null,
+      usedAppKeys: s.usedAppKeys,
+      card: cardOf(s),
+    }));
   },
 });
 
@@ -96,7 +116,7 @@ export const demos = query({
       .withIndex('by_demo', (q) => q.eq('isDemo', true))
       .order('desc')
       .take(5);
-    return rows.map((s) => ({ _id: s._id, title: s.title, status: s.status }));
+    return rows.map((s) => ({ _id: s._id, title: s.title, status: s.status, card: cardOf(s) }));
   },
 });
 
@@ -131,6 +151,8 @@ export const get = query({
       finishedAt: shift.finishedAt ?? null,
       isDemo: !!shift.isDemo,
       isMine: owner === shift.owner,
+      dare: !!shift.dare,
+      card: cardOf(shift),
       // Show only a masked form of waitlist emails.
       signups: signups.map((s) => ({
         _id: s._id,
@@ -264,6 +286,8 @@ export const joinWaitlist = internalMutation({
     if (existing.length >= 500) return false;
     if (existing.some((w) => w.email === email)) return true;
     await ctx.db.insert('waitlist', { shiftId, email, source });
+    const visitors = existing.filter((w) => w.source === 'visitor').length;
+    if (source === 'visitor' && visitors < MAX_HUMAN_XP_PER_SHIFT) await humanJoined(ctx, shift.owner);
     return true;
   },
 });
@@ -278,3 +302,20 @@ export const countTesterSignups = internalQuery({
     return rows.filter((r) => r.source === 'tester').length;
   },
 });
+
+// The trading-card view of a shift. Finished shifts carry their awarded score;
+// running ones show a live estimate so the card fills in as the crew works.
+function cardOf(s: Doc<'shifts'>) {
+  const brief = safeJson<{ name?: string; tagline?: string }>(s.brief);
+  const input = cardInputFromShift(s);
+  const live = scoreCard(input);
+  return {
+    name: brief?.name ?? s.title,
+    tagline: brief?.tagline ?? null,
+    ...input,
+    score: s.score ?? live.score,
+    rarity: s.rarity ?? live.rarity,
+    xp: s.xp ?? live.xp,
+    final: !!s.awarded,
+  };
+}

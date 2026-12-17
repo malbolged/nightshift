@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import { Bubble, Mascot } from './Crew';
 
 type Provider = 'gemini' | 'anthropic' | 'openai' | 'openrouter' | 'assemblyai' | 'firecrawl' | 'daytona' | 'anchorbrowser';
 
@@ -24,16 +25,20 @@ export function Settings() {
   const saved = new Map((data?.keys ?? []).map((k) => [k.provider, k]));
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Bring your own keys</h1>
-        <p className="mt-1 max-w-2xl text-sm text-white/60">
+      <div className="flex flex-wrap items-end gap-5">
+        <Mascot who="builder" size={110} />
+        <div className="max-w-2xl">
+          <Bubble className="mb-3 inline-block">Every key you bring is one less nap I take.</Bubble>
+          <h1 className="font-display text-4xl font-black tracking-tight">The key cabinet</h1>
+          <p className="mt-1 text-sm text-white/60">
           The free crew runs on shared keys, 3 shifts a day. Add your own and the crew uses them first, with no daily cap.
           Keys are encrypted with AES-GCM before they're stored. Only the last 4 characters are ever shown again.
-        </p>
+          </p>
+        </div>
       </div>
 
-      <section className="card">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-white/50">Brain · LLM provider</h2>
+      <section className="card sh-amber">
+        <h2 className="label text-amber">Brain · LLM provider</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {LLMS.map((p) => (
             <KeyRow
@@ -51,8 +56,8 @@ export function Settings() {
         </div>
       </section>
 
-      <section className="card">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-white/50">Crew tools · partner keys</h2>
+      <section className="card sh-sky">
+        <h2 className="label text-sky">Crew tools · partner keys</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {PARTNERS.map((p) => (
             <KeyRow key={p.id} provider={p.id} name={p.name} hint={p.role} link={p.link} saved={saved.get(p.id)} />
@@ -98,21 +103,21 @@ function KeyRow(props: {
   }
 
   return (
-    <div className={`rounded-xl border p-4 ${props.active ? 'border-glow bg-glow/5' : 'border-line bg-ink/50'}`}>
+    <div className={`rounded-2xl border-[3px] p-4 ${props.active ? 'border-amber bg-amber/10' : 'border-black bg-ink/70'}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-semibold">
-            {props.name} {props.active && <span className="chip ml-1 border-glow/60 text-glow">in use</span>}
+          <p className="font-display text-lg font-extrabold">
+            {props.name} {props.active && <span className="chip ml-1 bg-mint">in use</span>}
           </p>
           <p className="text-xs text-white/50">{props.hint}</p>
         </div>
-        <a href={props.link} target="_blank" rel="noreferrer" className="text-xs text-glow hover:underline">
+        <a href={props.link} target="_blank" rel="noreferrer" className="font-pixel text-[10px] uppercase text-amber hover:underline">
           Get a key ↗
         </a>
       </div>
       {props.saved ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-mono text-white/70">
+          <span className="font-crt text-xl text-mint">
             •••• {props.saved.last4}
             {props.saved.model && <span className="ml-2 text-xs text-white/40">{props.saved.model}</span>}
           </span>
@@ -145,7 +150,7 @@ function KeyRow(props: {
           </button>
         </div>
       )}
-      {msg && <p className={`mt-2 text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.text}</p>}
+      {msg && <p className={`mt-2 text-xs ${msg.ok ? 'text-mint' : 'text-pink'}`}>{msg.text}</p>}
     </div>
   );
 }
